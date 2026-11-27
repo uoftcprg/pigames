@@ -36,3 +36,6 @@
 [submodule "lib/gomocup-results"]
 	path = lib/gomocup-results
 	url = https://github.com/uoftcprg/gomocup-results.git
+[submodule "lib/YaneuraOu"]
+	path = lib/YaneuraOu
+	url = https://github.com/yaneurao/YaneuraOu.git

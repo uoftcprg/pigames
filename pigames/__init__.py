@@ -3,6 +3,7 @@ from pigames.connect_four import ConnectFourEngine
 from pigames.engines import Engine, WorstEngine, WrapperEngine
 from pigames.go import GNUGoEngine, GoEngine, KataGoEngine
 from pigames.gomoku import GomokuEngine, RapfiEngine
+from pigames.shogi import ShogiEngine
 from pigames.tic_tac_toe import TicTacToeEngine
 from pigames.utilities import elo, Elo, match, Match, matches
 from pigames.watermark import (
@@ -32,6 +33,7 @@ __all__ = (
     'Match',
     'matches',
     'RapfiEngine',
+    'ShogiEngine',
     'TicTacToeEngine',
     'WatermarkedEngine',
     'WorstEngine',
