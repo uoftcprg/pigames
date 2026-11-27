@@ -34,7 +34,7 @@ class ShogiEngine(Engine):
     @classmethod
     def openings(cls, file):
         for line in file:
-            yield (line.strip(),)
+            yield line.strip(), None
 
     def connect(self):
         self._engine = Popen(
@@ -142,7 +142,9 @@ class ShogiEngine(Engine):
         return actions
 
     def play(self, action):
-        if action.startswith('sfen '):
+        if action is None:
+            return
+        elif action.startswith('sfen '):
             self._start(action)
 
             return

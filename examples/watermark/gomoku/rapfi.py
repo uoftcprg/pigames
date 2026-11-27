@@ -45,7 +45,7 @@ def main():
     )
     openings = []
 
-    for pathname in glob(str(args.openings_path)):
+    for pathname in sorted(glob(str(args.openings_path))):
         with open(pathname) as file:
             openings.extend(GomokuEngine.openings(file))
 

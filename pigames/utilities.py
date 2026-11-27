@@ -59,6 +59,9 @@ def match(engines, opening=()):
         if not all(starmap(isclose, zip(engine.result(), result))):
             raise ValueError('inconsistent results')
 
+    if len(opening) % 2:
+        result = result[::-1]
+
     match = Match(indices, observations, actions, result)
 
     return match

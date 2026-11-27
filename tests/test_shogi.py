@@ -33,6 +33,7 @@ class ShogiEngineTestCase(TestCase):
                         'LN1G1G1NL '
                         'w Lp 24'
                     ),
+                    None,
                 ),
             )
             self.assertEqual(len(list(openings)), 30052)
