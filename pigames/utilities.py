@@ -121,9 +121,9 @@ def elo(W, L, D=0, alpha=0.05, asymptotic=False):
     z = norm.ppf(1 - alpha / 2)
 
     def delta(mu):
-        if isclose(mu, 0):
+        if mu < 0 or isclose(mu, 0):
             delta = -inf
-        elif isclose(mu, 1):
+        elif mu > 1 or isclose(mu, 1):
             delta = inf
         else:
             delta = -400 * log10(1 / mu - 1)
