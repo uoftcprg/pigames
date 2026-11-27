@@ -3,6 +3,7 @@ from collections import Counter
 from dataclasses import dataclass, field, KW_ONLY
 from hashlib import sha256
 from itertools import starmap
+from operator import itemgetter
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -80,6 +81,8 @@ class ChessEngine(Engine):
             value = info['score'].relative.score(mate_score=self.MATE_SCORE)
 
             actions.append((action, value))
+
+        actions.sort(key=itemgetter(1), reverse=True)
 
         return actions
 
