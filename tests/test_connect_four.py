@@ -43,7 +43,7 @@ class ConnectFourEngineTestCase(TestCase):
 
             result = result[::-1]
 
-        result = 0, 1
+        result = 1, 0
 
         for m in matches(
                 engines,
