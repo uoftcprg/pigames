@@ -21,7 +21,9 @@ class ConnectFourEngineTestCase(TestCase):
         engine2 = ConnectFourEngine()
 
         engine1.connect()
+        self.addCleanup(engine1.disconnect)
         engine2.connect()
+        self.addCleanup(engine2.disconnect)
 
         engines = engine1, engine2
         result = 1, 0
@@ -55,24 +57,20 @@ class ConnectFourEngineTestCase(TestCase):
 
             result = result[::-1]
 
-        engine1.disconnect()
-        engine2.disconnect()
-
     def test_imperfect_play(self):
         strong = ConnectFourEngine()
         weak = WorstEngine(ConnectFourEngine())
 
         strong.connect()
+        self.addCleanup(strong.disconnect)
         weak.connect()
+        self.addCleanup(weak.disconnect)
 
         engines = strong, weak
         result = 1, 0
 
         for m in matches(engines, self.MATCHES_COUNT, progress=False):
             np.testing.assert_allclose(m.result, result)
-
-        strong.disconnect()
-        weak.disconnect()
 
 
 if __name__ == '__main__':

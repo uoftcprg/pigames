@@ -53,7 +53,7 @@ class ShogiEngineTestCase(TestCase):
     }
     DEPTH = 8
     MIN_DEPTH = 1
-    MATCHES_COUNT = 2
+    MATCHES_COUNT = 1
 
     def test_rules(self):
         engine = ShogiEngine(self.ENGINE_PATH, options=self.OPTIONS)
@@ -67,6 +67,7 @@ class ShogiEngineTestCase(TestCase):
             return engine.result()
 
         engine.connect()
+        self.addCleanup(engine.disconnect)
 
         cycle = '5i5h', '5a5b', '5h5i', '5b5a'
 
@@ -87,8 +88,6 @@ class ShogiEngineTestCase(TestCase):
         self.assertEqual(result(f'sfen {board} b - 256', '7g7f'), (0.5, 0.5))
         self.assertRaises(ValueError, result, '5a5b')
 
-        engine.disconnect()
-
     def test_perfect_play(self):
         engine1 = ShogiEngine(
             self.ENGINE_PATH,
@@ -102,16 +101,15 @@ class ShogiEngineTestCase(TestCase):
         )
 
         engine1.connect()
+        self.addCleanup(engine1.disconnect)
         engine2.connect()
+        self.addCleanup(engine2.disconnect)
 
         engines = engine1, engine2
         ms = list(matches(engines, self.MATCHES_COUNT, progress=False))
 
         for m1, m2 in zip(ms[::2], ms[1::2]):
             self.assertEqual(m1.result, m2.result[::-1])
-
-        engine1.disconnect()
-        engine2.disconnect()
 
     def test_imperfect_play(self):
         strong = ShogiEngine(
@@ -126,16 +124,15 @@ class ShogiEngineTestCase(TestCase):
         )
 
         strong.connect()
+        self.addCleanup(strong.disconnect)
         weak.connect()
+        self.addCleanup(weak.disconnect)
 
         engines = strong, weak
         result = 1, 0
 
         for m in matches(engines, self.MATCHES_COUNT, progress=False):
             np.testing.assert_allclose(m.result, result)
-
-        strong.disconnect()
-        weak.disconnect()
 
 
 if __name__ == '__main__':

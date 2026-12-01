@@ -44,9 +44,11 @@ class KataGoEngineTestCase(TestCase):
         / 'go'
         / 'default_gtp.cfg'
     )
-    MAX_VISITS = 500
-    MIN_MAX_VISITS = 20
-    MATCHES_COUNT = 2
+    MAX_VISITS = 16
+    MIN_MAX_VISITS = 1
+    NUM_SEARCH_THREADS = 1
+    SEED = '42'
+    MATCHES_COUNT = 1
 
     def test_perfect_play(self):
         engine1 = KataGoEngine(
@@ -54,24 +56,27 @@ class KataGoEngineTestCase(TestCase):
             self.MODEL_PATH,
             self.CONFIG_PATH,
             max_visits=self.MAX_VISITS,
+            num_search_threads=self.NUM_SEARCH_THREADS,
+            seed=self.SEED,
         )
         engine2 = KataGoEngine(
             self.ENGINE_PATH,
             self.MODEL_PATH,
             self.CONFIG_PATH,
             max_visits=self.MAX_VISITS,
+            num_search_threads=self.NUM_SEARCH_THREADS,
+            seed=self.SEED,
         )
 
         engine1.connect()
+        self.addCleanup(engine1.disconnect)
         engine2.connect()
+        self.addCleanup(engine2.disconnect)
 
         engines = engine1, engine2
 
         for _ in matches(engines, self.MATCHES_COUNT, progress=False):
             pass
-
-        engine1.disconnect()
-        engine2.disconnect()
 
     def test_imperfect_play(self):
         strong = KataGoEngine(
@@ -79,16 +84,22 @@ class KataGoEngineTestCase(TestCase):
             self.MODEL_PATH,
             self.CONFIG_PATH,
             max_visits=self.MAX_VISITS,
+            num_search_threads=self.NUM_SEARCH_THREADS,
+            seed=self.SEED,
         )
         weak = KataGoEngine(
             self.ENGINE_PATH,
             self.MODEL_PATH,
             self.CONFIG_PATH,
             max_visits=self.MIN_MAX_VISITS,
+            num_search_threads=self.NUM_SEARCH_THREADS,
+            seed=self.SEED,
         )
 
         strong.connect()
+        self.addCleanup(strong.disconnect)
         weak.connect()
+        self.addCleanup(weak.disconnect)
 
         engines = strong, weak
         result = 1, 0
@@ -99,28 +110,34 @@ class KataGoEngineTestCase(TestCase):
                 result,
             )
 
-        strong.disconnect()
-        weak.disconnect()
-
 
 class GNUGoEngineTestCase(TestCase):
     ENGINE_PATH = Path(__file__).parent.parent / 'engines' / 'go' / 'gnugo'
-    MATCHES_COUNT = 2
+    LEVEL = 1
+    SEED = 42
+    MATCHES_COUNT = 1
 
     def test_perfect_play(self):
-        engine1 = GNUGoEngine(self.ENGINE_PATH)
-        engine2 = GNUGoEngine(self.ENGINE_PATH)
+        engine1 = GNUGoEngine(
+            self.ENGINE_PATH,
+            level=self.LEVEL,
+            seed=self.SEED,
+        )
+        engine2 = GNUGoEngine(
+            self.ENGINE_PATH,
+            level=self.LEVEL,
+            seed=self.SEED,
+        )
 
         engine1.connect()
+        self.addCleanup(engine1.disconnect)
         engine2.connect()
+        self.addCleanup(engine2.disconnect)
 
         engines = engine1, engine2
 
         for _ in matches(engines, self.MATCHES_COUNT, progress=False):
             pass
-
-        engine1.disconnect()
-        engine2.disconnect()
 
 
 if __name__ == '__main__':

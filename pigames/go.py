@@ -100,6 +100,8 @@ class KataGoEngine(GoEngine):
     max_moves: int | None = None
     max_visits: int | None = None
     max_time: float | None = None
+    num_search_threads: int | None = None
+    seed: str | None = None
 
     def connect(self):
         args = [
@@ -118,6 +120,18 @@ class KataGoEngine(GoEngine):
 
         if self.max_time is not None:
             args.extend(['-override-config', f'maxTime={self.max_time}'])
+
+        if self.num_search_threads is not None:
+            args.extend(
+                [
+                    '-override-config',
+                    f'numSearchThreads={self.num_search_threads}',
+                ],
+            )
+
+        if self.seed is not None:
+            args.extend(['-override-config', f'searchRandSeed={self.seed}'])
+            args.extend(['-override-config', f'nnRandSeed={self.seed}'])
 
         self._engine = Popen(
             args,
@@ -152,7 +166,7 @@ class KataGoEngine(GoEngine):
         if self.min_moves is not None:
             args.extend(['minmoves', str(self.min_moves)])
 
-        if self.min_moves is not None:
+        if self.max_moves is not None:
             args.extend(['maxmoves', str(self.max_moves)])
 
         output = self._gtp(args)
@@ -197,12 +211,20 @@ class KataGoEngine(GoEngine):
 class GNUGoEngine(GoEngine):
     engine_path: Path
     komi: float | None = None
+    level: int | None = None
+    seed: int | None = None
 
     def connect(self):
         args = [str(self.engine_path), '--mode', 'gtp']
 
         if self.komi is not None:
             args.extend(['--komi', str(self.komi)])
+
+        if self.level is not None:
+            args.extend(['--level', str(self.level)])
+
+        if self.seed is not None:
+            args.extend(['--seed', str(self.seed)])
 
         self._engine = Popen(
             args,

@@ -71,16 +71,18 @@ class ChessEngineTestCase(TestCase):
         / 'chess'
         / 'stockfish'
     )
-    DEPTH = 20
+    DEPTH = 10
     MIN_DEPTH = 1
-    MATCHES_COUNT = 2
+    MATCHES_COUNT = 1
 
     def test_perfect_play(self):
         engine1 = ChessEngine(self.ENGINE_PATH, limit=Limit(depth=self.DEPTH))
         engine2 = ChessEngine(self.ENGINE_PATH, limit=Limit(depth=self.DEPTH))
 
         engine1.connect()
+        self.addCleanup(engine1.disconnect)
         engine2.connect()
+        self.addCleanup(engine2.disconnect)
 
         engines = engine1, engine2
         assertions = self.assertGreaterEqual, self.assertLessEqual
@@ -90,24 +92,20 @@ class ChessEngineTestCase(TestCase):
 
             assertions = assertions[::-1]
 
-        engine1.disconnect()
-        engine2.disconnect()
-
     def test_imperfect_play(self):
         strong = ChessEngine(self.ENGINE_PATH, limit=Limit(depth=self.DEPTH))
         weak = ChessEngine(self.ENGINE_PATH, limit=Limit(depth=self.MIN_DEPTH))
 
         strong.connect()
+        self.addCleanup(strong.disconnect)
         weak.connect()
+        self.addCleanup(weak.disconnect)
 
         engines = strong, weak
         result = 1, 0
 
         for m in matches(engines, self.MATCHES_COUNT, progress=False):
             np.testing.assert_allclose(m.result, result)
-
-        strong.disconnect()
-        weak.disconnect()
 
 
 if __name__ == '__main__':

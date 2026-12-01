@@ -21,7 +21,9 @@ class TicTacToeTestCase(TestCase):
         engine2 = TicTacToeEngine()
 
         engine1.connect()
+        self.addCleanup(engine1.disconnect)
         engine2.connect()
+        self.addCleanup(engine2.disconnect)
 
         engines = engine1, engine2
         result = 0.5, 0.5
@@ -43,15 +45,14 @@ class TicTacToeTestCase(TestCase):
 
             result = result[::-1]
 
-        engine1.disconnect()
-        engine2.disconnect()
-
     def test_imperfect_play(self):
         strong = TicTacToeEngine()
         weak = WorstEngine(TicTacToeEngine())
 
         strong.connect()
+        self.addCleanup(strong.disconnect)
         weak.connect()
+        self.addCleanup(weak.disconnect)
 
         engines = strong, weak
 
@@ -59,8 +60,6 @@ class TicTacToeTestCase(TestCase):
             str(elo(matches(engines, self.MATCHES_COUNT, progress=False))),
             'Elo difference: inf +/- nan, LOS: 99.9 %, DrawRatio: 0.0 %',
         )
-        strong.disconnect()
-        weak.disconnect()
 
 
 if __name__ == '__main__':

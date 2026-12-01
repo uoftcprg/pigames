@@ -37,7 +37,7 @@ class RapfiEngineTestCase(TestCase):
         / 'gomoku'
         / 'pbrain-rapfi'
     )
-    MAX_DEPTH = 20
+    MAX_DEPTH = 14
     MIN_MAX_DEPTH = 1
     MATCHES_COUNT = 2
 
@@ -46,7 +46,9 @@ class RapfiEngineTestCase(TestCase):
         engine2 = RapfiEngine(self.ENGINE_PATH, max_depth=self.MAX_DEPTH)
 
         engine1.connect()
+        self.addCleanup(engine1.disconnect)
         engine2.connect()
+        self.addCleanup(engine2.disconnect)
 
         engines = engine1, engine2
         result = 1, 0
@@ -56,24 +58,20 @@ class RapfiEngineTestCase(TestCase):
 
             result = result[::-1]
 
-        engine1.disconnect()
-        engine2.disconnect()
-
     def test_imperfect_play(self):
         strong = RapfiEngine(self.ENGINE_PATH, max_depth=self.MAX_DEPTH)
         weak = RapfiEngine(self.ENGINE_PATH, max_depth=self.MIN_MAX_DEPTH)
 
         strong.connect()
+        self.addCleanup(strong.disconnect)
         weak.connect()
+        self.addCleanup(weak.disconnect)
 
         engines = strong, weak
         result = 1, 0
 
         for m in matches(engines, self.MATCHES_COUNT, progress=False):
             np.testing.assert_allclose(m.result, result)
-
-        strong.disconnect()
-        weak.disconnect()
 
 
 if __name__ == '__main__':

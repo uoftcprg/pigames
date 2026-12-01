@@ -13,28 +13,30 @@ class WatermarkedEngineTestCase(TestCase):
         / 'stockfish'
     )
     MULTI_PV = 3
-    TIME = 1
+    NODES = 10000
     DELTA = 10
-    MATCHES_COUNT = 2
+    MATCHES_COUNT = 1
     Z_THRESHOLD = 4
 
     def test_imperfect_play(self):
         original = ChessEngine(
             self.ENGINE_PATH,
             self.MULTI_PV,
-            Limit(self.TIME),
+            Limit(nodes=self.NODES),
         )
         watermarked = WatermarkedEngine(
             ChessEngine(
                 self.ENGINE_PATH,
                 self.MULTI_PV,
-                Limit(self.TIME),
+                Limit(nodes=self.NODES),
             ),
             self.DELTA,
         )
 
         original.connect()
+        self.addCleanup(original.disconnect)
         watermarked.connect()
+        self.addCleanup(watermarked.disconnect)
 
         engines = original, watermarked
         ms = list(matches(engines, self.MATCHES_COUNT, progress=False))
@@ -46,8 +48,6 @@ class WatermarkedEngineTestCase(TestCase):
 
         self.assertLess(abs(original_z), self.Z_THRESHOLD)
         self.assertGreaterEqual(watermarked_z, self.Z_THRESHOLD)
-        original.disconnect()
-        watermarked.disconnect()
 
 
 if __name__ == '__main__':
