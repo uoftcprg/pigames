@@ -20,7 +20,7 @@ class GoEngine(Engine):
     hash: Callable[[str], str] = lambda key: sha256(key.encode()).hexdigest()
     _engine: Any = field(init=False)
     _actions: list[str] = field(init=False, default_factory=list)
-    _previous_boards: set[str] = field(init=False, default_factory=set)
+    _previous_boards: list[str] = field(init=False, default_factory=list)
 
     @classmethod
     def openings(cls, file, count):
@@ -63,15 +63,20 @@ class GoEngine(Engine):
     def observe(self):
         board = self._board()
         pass_status = int(bool(self._actions and self._actions[-1] == 'pass'))
-        previous_boards = ':'.join(sorted(self._previous_boards))
+        previous_boards = ':'.join(sorted(set(self._previous_boards)))
         observation = f'{board}:{pass_status}:{previous_boards}'
 
         return self.hash(observation)
 
     def play(self, action):
-        self._previous_boards.add(self._board())
+        self._previous_boards.append(self._board())
         self._gtp(['play', self._side, action])
         self._actions.append(action)
+
+    def undo(self):
+        self._actions.pop()
+        self._gtp(['undo'])
+        self._previous_boards.pop()
 
     def result(self):
         raw_result = self._gtp(['final_score']).split()[-1]

@@ -158,6 +158,11 @@ class ShogiEngine(Engine):
         self._moves.append(action)
         self._history.append(self._state())
 
+    def undo(self):
+        self._moves.pop()
+        self._board.pop()
+        self._history.pop()
+
     def result(self):
         position, _ = self._history[-1]
         positions = [p for p, _ in self._history]

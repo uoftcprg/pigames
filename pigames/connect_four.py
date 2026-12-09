@@ -16,6 +16,7 @@ class ConnectFourEngine(Engine):
     COLUMN_COUNT: ClassVar[int] = 7
     _: KW_ONLY
     _position: Position = field(init=False)
+    _moves: list[int] = field(init=False, default_factory=list)
 
     @classmethod
     def _actions(cls, position):
@@ -56,6 +57,8 @@ class ConnectFourEngine(Engine):
     def reset(self):
         self._position = Position()
 
+        self._moves.clear()
+
     def observe(self):
         return format(self._position.position + self._position.mask, 'x')
 
@@ -69,6 +72,15 @@ class ConnectFourEngine(Engine):
 
     def play(self, action):
         self._position.play(int(action))
+        self._moves.append(int(action))
+
+    def undo(self):
+        self._moves.pop()
+
+        self._position = Position()
+
+        for move in self._moves:
+            self._position.play(move)
 
     def result(self):
         if self._position.is_won_position():

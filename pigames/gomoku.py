@@ -73,6 +73,11 @@ class GomokuEngine(Engine):
 
         self._actions.append(action)
 
+    def undo(self):
+        r, c = map(int, self._actions.pop().split(','))
+
+        self._board[r][c] = self.EMPTY
+
     def result(self):
 
         def run(r, c, dr, dc, side, count):

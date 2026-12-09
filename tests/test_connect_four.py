@@ -72,6 +72,26 @@ class ConnectFourEngineTestCase(TestCase):
         for m in matches(engines, self.MATCHES_COUNT, progress=False):
             np.testing.assert_allclose(m.result, result)
 
+    ACTIONS = '3', '3', '2'
+
+    def test_undo(self):
+        engine = ConnectFourEngine()
+
+        engine.connect()
+        self.addCleanup(engine.disconnect)
+        engine.reset()
+
+        observations = []
+
+        for action in self.ACTIONS:
+            observations.append(engine.observe())
+            engine.play(action)
+
+        for observation in reversed(observations):
+            engine.undo()
+
+            self.assertEqual(engine.observe(), observation)
+
 
 if __name__ == '__main__':
     main()

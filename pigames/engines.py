@@ -30,6 +30,10 @@ class Engine(ABC):
         pass
 
     @abstractmethod
+    def undo(self):
+        pass
+
+    @abstractmethod
     def result(self):
         pass
 
@@ -55,6 +59,9 @@ class WrapperEngine(Engine, ABC):
 
     def play(self, action):
         return self.engine.play(action)
+
+    def undo(self):
+        return self.engine.undo()
 
     def result(self):
         return self.engine.result()

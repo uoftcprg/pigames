@@ -61,6 +61,26 @@ class TicTacToeTestCase(TestCase):
             'Elo difference: inf +/- nan, LOS: 99.9 %, DrawRatio: 0.0 %',
         )
 
+    ACTIONS = '0', '4', '8'
+
+    def test_undo(self):
+        engine = TicTacToeEngine()
+
+        engine.connect()
+        self.addCleanup(engine.disconnect)
+        engine.reset()
+
+        observations = []
+
+        for action in self.ACTIONS:
+            observations.append(engine.observe())
+            engine.play(action)
+
+        for observation in reversed(observations):
+            engine.undo()
+
+            self.assertEqual(engine.observe(), observation)
+
 
 if __name__ == '__main__':
     main()

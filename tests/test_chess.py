@@ -107,6 +107,26 @@ class ChessEngineTestCase(TestCase):
         for m in matches(engines, self.MATCHES_COUNT, progress=False):
             np.testing.assert_allclose(m.result, result)
 
+    ACTIONS = 'e2e4', 'd7d5', 'e4d5', 'd8d5'
+
+    def test_undo(self):
+        engine = ChessEngine(self.ENGINE_PATH)
+
+        engine.connect()
+        self.addCleanup(engine.disconnect)
+        engine.reset()
+
+        observations = []
+
+        for action in self.ACTIONS:
+            observations.append(engine.observe())
+            engine.play(action)
+
+        for observation in reversed(observations):
+            engine.undo()
+
+            self.assertEqual(engine.observe(), observation)
+
 
 if __name__ == '__main__':
     main()

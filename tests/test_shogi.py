@@ -134,6 +134,26 @@ class ShogiEngineTestCase(TestCase):
         for m in matches(engines, self.MATCHES_COUNT, progress=False):
             np.testing.assert_allclose(m.result, result)
 
+    ACTIONS = '7g7f', '3c3d', '8h2b+', '3a2b'
+
+    def test_undo(self):
+        engine = ShogiEngine(self.ENGINE_PATH, options=self.OPTIONS)
+
+        engine.connect()
+        self.addCleanup(engine.disconnect)
+        engine.reset()
+
+        observations = []
+
+        for action in self.ACTIONS:
+            observations.append(engine.observe())
+            engine.play(action)
+
+        for observation in reversed(observations):
+            engine.undo()
+
+            self.assertEqual(engine.observe(), observation)
+
 
 if __name__ == '__main__':
     main()

@@ -25,6 +25,7 @@ class TicTacToeEngine(Engine):
     )
     _: KW_ONLY
     _board: str = field(init=False)
+    _boards: list[str] = field(init=False, default_factory=list)
 
     @classmethod
     def _player(cls, board):
@@ -96,6 +97,8 @@ class TicTacToeEngine(Engine):
     def reset(self):
         self._board = self.EMPTY * self.CELL_COUNT
 
+        self._boards.clear()
+
     def observe(self):
         return ''.join(self._board)
 
@@ -111,7 +114,12 @@ class TicTacToeEngine(Engine):
         return actions
 
     def play(self, action):
+        self._boards.append(self._board)
+
         self._board = self._play(self._board, int(action))
+
+    def undo(self):
+        self._board = self._boards.pop()
 
     def result(self):
         value = self._result(self._board)

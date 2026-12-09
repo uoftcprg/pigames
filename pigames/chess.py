@@ -94,6 +94,9 @@ class ChessEngine(Engine):
 
         self._board.push(move)
 
+    def undo(self):
+        self._board.pop()
+
     def result(self):
         tokens = (
             self

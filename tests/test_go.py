@@ -110,6 +110,33 @@ class KataGoEngineTestCase(TestCase):
                 result,
             )
 
+    ACTIONS = 'A2', 'A1', 'B1', 'pass', 'Q16'
+
+    def test_undo(self):
+        engine = KataGoEngine(
+            self.ENGINE_PATH,
+            self.MODEL_PATH,
+            self.CONFIG_PATH,
+            max_visits=self.MAX_VISITS,
+            num_search_threads=self.NUM_SEARCH_THREADS,
+            seed=self.SEED,
+        )
+
+        engine.connect()
+        self.addCleanup(engine.disconnect)
+        engine.reset()
+
+        observations = []
+
+        for action in self.ACTIONS:
+            observations.append(engine.observe())
+            engine.play(action)
+
+        for observation in reversed(observations):
+            engine.undo()
+
+            self.assertEqual(engine.observe(), observation)
+
 
 class GNUGoEngineTestCase(TestCase):
     ENGINE_PATH = Path(__file__).parent.parent / 'engines' / 'go' / 'gnugo'
@@ -138,6 +165,30 @@ class GNUGoEngineTestCase(TestCase):
 
         for _ in matches(engines, self.MATCHES_COUNT, progress=False):
             pass
+
+    ACTIONS = 'A2', 'A1', 'B1', 'pass', 'Q16'
+
+    def test_undo(self):
+        engine = GNUGoEngine(
+            self.ENGINE_PATH,
+            level=self.LEVEL,
+            seed=self.SEED,
+        )
+
+        engine.connect()
+        self.addCleanup(engine.disconnect)
+        engine.reset()
+
+        observations = []
+
+        for action in self.ACTIONS:
+            observations.append(engine.observe())
+            engine.play(action)
+
+        for observation in reversed(observations):
+            engine.undo()
+
+            self.assertEqual(engine.observe(), observation)
 
 
 if __name__ == '__main__':

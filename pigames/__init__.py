@@ -1,6 +1,6 @@
 from pigames.chess import ChessEngine
 from pigames.connect_four import ConnectFourEngine
-from pigames.contrastive import ContrastiveEngine
+from pigames.contrastive import ContrastiveEngine, ReplyContrastiveEngine
 from pigames.engines import Engine, WorstEngine, WrapperEngine
 from pigames.go import GNUGoEngine, GoEngine, KataGoEngine
 from pigames.gomoku import GomokuEngine, RapfiEngine
@@ -35,6 +35,7 @@ __all__ = (
     'Match',
     'matches',
     'RapfiEngine',
+    'ReplyContrastiveEngine',
     'ShogiEngine',
     'TicTacToeEngine',
     'WatermarkedEngine',

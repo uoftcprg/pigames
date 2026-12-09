@@ -73,6 +73,26 @@ class RapfiEngineTestCase(TestCase):
         for m in matches(engines, self.MATCHES_COUNT, progress=False):
             np.testing.assert_allclose(m.result, result)
 
+    ACTIONS = '7,7', '7,8', '8,8'
+
+    def test_undo(self):
+        engine = RapfiEngine(self.ENGINE_PATH)
+
+        engine.connect()
+        self.addCleanup(engine.disconnect)
+        engine.reset()
+
+        observations = []
+
+        for action in self.ACTIONS:
+            observations.append(engine.observe())
+            engine.play(action)
+
+        for observation in reversed(observations):
+            engine.undo()
+
+            self.assertEqual(engine.observe(), observation)
+
 
 if __name__ == '__main__':
     main()
