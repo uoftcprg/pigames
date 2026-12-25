@@ -5,6 +5,7 @@ Run `python examples/contrastive/horizon.py` with requirements.txt installed.
 Use --empty 8 or 12 to run the other 3,000-position experiments.
 Use --empty 14 or 16 with --positions 600 for the two longest endgames.
 Use --unrestricted at ten empty cells to compare both best responses.
+Use --joint to compare joint rollout with averaging two-reply scores.
 Use --sampled --empty 20 for the sampled games against temperature 4.
 Except in sampled mode, we average over all replies from each position.
 Each row reports the standard score and paired gains in
@@ -52,7 +53,7 @@ def position(random, empty):
                 return moves
 
 
-def evaluate(moves, unrestricted=False, sampled=False):
+def evaluate(moves, unrestricted=False, sampled=False, joint=False):
     """Solve one endgame. All expectations are for the player to move
     at the root. Only evaluate that player's policy after full exchanges.
     """
@@ -198,6 +199,20 @@ def evaluate(moves, unrestricted=False, sampled=False):
         return choice
 
     @cache
+    def average_two(key):
+        # Average the two model-specific scores of each candidate.
+        # On reaching the next decision, replan with both models.
+        choice = optimal(key)[0]
+        value = -1.
+        for col in optimal(key):
+            score = sum(expected(
+                key, col, temp, lambda child: search(child, 1, temp)[0],
+            ) for temp in MODELS) / len(MODELS)
+            if score > value + 1e-12:
+                choice, value = col, score
+        return choice
+
+    @cache
     def actual(key, rule, model, opponent):
         """Replan at every turn. Even with an inaccurate model, we
         score the move against the true distribution of replies.
@@ -211,6 +226,8 @@ def evaluate(moves, unrestricted=False, sampled=False):
             col = options(key)[0][0]
         elif rule == 'rollout':
             col = rollout(key, (model,), False)
+        elif rule == 'average-two':
+            col = average_two(key)
         elif rule == 'three':
             col = rollout(key, THREE, True)
         elif rule in ('average', 'joint'):
@@ -243,7 +260,7 @@ def evaluate(moves, unrestricted=False, sampled=False):
     # the tree visited is thus the same for either model temperature.
     # Clear the caches between rules to exclude any sharing across them.
     def clear():
-        for func in transition, search, baseline, rollout, actual:
+        for func in transition, search, baseline, rollout, actual, average_two:
             func.cache_clear()
 
     if sampled:
@@ -307,6 +324,30 @@ def evaluate(moves, unrestricted=False, sampled=False):
         options.cache_clear()
         return scores, counts
 
+    if joint:
+        if len(optimal(root)) > 1:
+            average_two(root)
+        counts.append(transition.cache_info().misses)
+        clear()
+        rollout(root, MODELS, True)
+        counts.append(transition.cache_info().misses)
+        allowed = optimal(root)
+        scores = [[expected(root, a, t, lambda k: baseline(k, t))
+                   for t in MODELS] for a in allowed]
+        kept = sum(all(x >= y for x, y in zip(row, scores[0]))
+                   for row in scores)
+        counts.extend((len(allowed), kept))
+        for temp in (1, 4, 2, 8, 'horizon'):
+            base = baseline(root, temp)
+            short = actual(root, 'average-two', None, temp)
+            long = actual(root, 'joint', None, temp)
+            if temp in MODELS:
+                assert long >= base - 1e-9
+            rows.append([base, short, long])
+        clear()
+        options.cache_clear()
+        return rows, counts
+
     if unrestricted:
         for temp in MODELS:
             base = baseline(root, temp)
@@ -369,6 +410,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--unrestricted', action='store_true')
     mode.add_argument('--sampled', action='store_true')
+    mode.add_argument('--joint', action='store_true')
     args = parser.parse_args()
     if args.empty > 16 and not args.sampled:
         parser.error('Use --sampled for more than 16 empty cells.')
@@ -383,7 +425,7 @@ def main():
 
     with Pool(args.workers) as pool:
         run = partial(evaluate, unrestricted=args.unrestricted,
-                      sampled=args.sampled)
+                      sampled=args.sampled, joint=args.joint)
         rows, counts = zip(*pool.map(run, starts))
 
     scores = np.asarray(rows)
@@ -399,6 +441,24 @@ def main():
             print('512 vs two', diff.mean(), diff.std(ddof=1) / len(diff)**.5)
             diff = gains[:, -1] - gains[:, i]
             print('Joint vs two', diff.mean(), diff.std(ddof=1)/len(diff)**.5)
+        return
+
+    if args.joint:
+        print('Queries (two, joint), optimal moves, retained moves',
+              np.mean(counts, axis=0))
+        for label, part in [('all', scores), ('drawn', scores[drawn]),
+                            ('lost', scores[~drawn])]:
+            opponents = (1, 4, 2, 8, 'horizon')
+            for row, t in zip(part.transpose(1, 0, 2), opponents):
+                if not len(row):
+                    continue
+                gains = 100 * (row[:, 1:] - row[:, :1])
+                loss = gains < -1e-7
+                print(label, t, 'gains', gains.mean(axis=0),
+                      'SE', gains.std(axis=0, ddof=1)/len(row)**.5,
+                      'loss counts', loss.sum(axis=0),
+                      'mean losses', -(gains*loss).sum(axis=0) /
+                      np.maximum(1, loss.sum(axis=0)))
         return
 
     if args.unrestricted:
