@@ -4,12 +4,14 @@
 Run `python examples/contrastive/horizon.py` with requirements.txt installed.
 Use --empty 8 or 12 to run the other 3,000-position experiments.
 Use --empty 14 or 16 with --positions 600 for the two longest endgames.
-We sample only the starting positions. We average over all possible replies
-from each position. Each row reports the standard score and paired gains in
+Use --unrestricted at ten empty cells to compare both best responses.
+Use --sampled --empty 20 for the sampled games against temperature 4.
+Except in sampled mode, we average over all replies from each position.
+Each row reports the standard score and paired gains in
 points per 100 games, followed by their standard errors over positions.
 """
 from argparse import ArgumentParser
-from functools import cache
+from functools import cache, partial
 from math import exp
 from multiprocessing import Pool
 from random import Random
@@ -50,7 +52,7 @@ def position(random, empty):
                 return moves
 
 
-def evaluate(moves):
+def evaluate(moves, unrestricted=False, sampled=False):
     """Solve one endgame. All expectations are for the player to move
     at the root. Only evaluate that player's policy after full exchanges.
     """
@@ -222,6 +224,16 @@ def evaluate(moves):
             lambda child: actual(child, rule, model, opponent),
         )
 
+    @cache
+    def best_response(key, temp):
+        if options(key)[0][1] > 0:
+            return 1.
+
+        return max(
+            expected(key, col, temp, lambda child: best_response(child, temp))
+            for col, _ in options(key)
+        )
+
     root = add(moves)
     rows = []
     counts = []
@@ -233,6 +245,81 @@ def evaluate(moves):
     def clear():
         for func in transition, search, baseline, rollout, actual:
             func.cache_clear()
+
+    if sampled:
+        # Randomness used to play the opponent is separate from planning.
+        # Pair the games by using the same uniform draw on each reply.
+        policy = Random('opponent:' + moves)
+        draws = [policy.random() for _ in range(turns)]
+
+        def reply(key, col, temp, z):
+            for weight, child, result in transition(key, col, temp):
+                z -= weight
+                if z <= 0:
+                    break
+            return child, result
+
+        def simulate(key, col, temp, rng):
+            while True:
+                key, result = reply(key, col, temp, rng.random())
+                if key is None:
+                    return result
+                col, best = options(key)[0]
+                if best > 0:
+                    return 1.
+
+        @cache
+        def estimate(key, col, model, count):
+            rng = Random(f'plan:{moves}:{key}:{col}')
+            return sum(simulate(key, col, model, rng) for _ in range(count))
+
+        def play(rule, temp):
+            key = root
+            for z in draws:
+                if options(key)[0][1] > 0:
+                    return 1.
+                allowed = optimal(key)
+                if rule == 'standard' or len(allowed) == 1:
+                    col = allowed[0]
+                elif rule == 'two':
+                    col = search(key, 2, temp)[1]
+                elif rule == 'joint':
+                    pts = {a: [estimate(key, a, m, 512) for m in MODELS]
+                           for a in allowed}
+                    standard = pts[allowed[0]]
+                    kept = [a for a in allowed
+                            if all(x >= y for x, y in zip(pts[a], standard))]
+                    col = max(kept, key=lambda a: sum(pts[a]))
+                else:
+                    col = max(allowed, key=lambda a: estimate(
+                        key, a, temp, rule))
+                key, result = reply(key, col, 4, z)
+                if key is None:
+                    return result
+            raise AssertionError('Game should already be over')
+
+        scores = [play('standard', 4)]
+        for temp in (4, 1):
+            rules = ('two', 8, 32, 128, 512)
+            scores.extend(play(rule, temp) for rule in rules)
+        scores.append(play('joint', None))
+        clear()
+        options.cache_clear()
+        return scores, counts
+
+    if unrestricted:
+        for temp in MODELS:
+            base = baseline(root, temp)
+            restricted = search(root, turns, temp)[0]
+            free = best_response(root, temp)
+            assert base <= restricted + 1e-9
+            assert restricted <= free + 1e-9
+            rows.append([base, restricted, free])
+
+        clear()
+        options.cache_clear()
+        best_response.cache_clear()
+        return rows, counts
 
     for depth in 1, 2, turns:
         if len(optimal(root)) > 1:
@@ -276,10 +363,15 @@ def main():
     parser.add_argument('--positions', type=int, default=3000)
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument(
-        '--empty', type=int, choices=(8, 10, 12, 14, 16), default=10,
+        '--empty', type=int, choices=(8, 10, 12, 14, 16, 20), default=10,
     )
     parser.add_argument('--workers', type=int, default=8)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--unrestricted', action='store_true')
+    mode.add_argument('--sampled', action='store_true')
     args = parser.parse_args()
+    if args.empty > 16 and not args.sampled:
+        parser.error('Use --sampled for more than 16 empty cells.')
     random = Random(args.seed)
     starts = [position(random, args.empty) for _ in range(args.positions)]
     drawn = np.array([
@@ -290,9 +382,39 @@ def main():
     print('Drawn starts:', draws, 'out of', len(starts))
 
     with Pool(args.workers) as pool:
-        rows, counts = zip(*pool.map(evaluate, starts))
+        run = partial(evaluate, unrestricted=args.unrestricted,
+                      sampled=args.sampled)
+        rows, counts = zip(*pool.map(run, starts))
 
     scores = np.asarray(rows)
+    if args.sampled:
+        print('Standard, then two, 8, 32, 128, and 512 '
+              'for each model (4 and 1), then joint at 512')
+        gains = 100 * (scores - scores[:, :1])
+        gains[:, 0] = 100 * scores[:, 0]
+        print('Score and gains', gains.mean(axis=0))
+        print('SE', gains.std(axis=0, ddof=1) / len(gains)**.5)
+        for i in (1, 6):
+            diff = gains[:, i+4] - gains[:, i]
+            print('512 vs two', diff.mean(), diff.std(ddof=1) / len(diff)**.5)
+            diff = gains[:, -1] - gains[:, i]
+            print('Joint vs two', diff.mean(), diff.std(ddof=1)/len(diff)**.5)
+        return
+
+    if args.unrestricted:
+        for label, part in [('all', scores), ('drawn', scores[drawn]),
+                            ('lost', scores[~drawn])]:
+            for row, temp in zip(part.transpose(1, 0, 2), MODELS):
+                if not len(row):
+                    continue
+                gains = 100 * (row[:, 1:] - row[:, :1])
+                diff = gains[:, 1] - gains[:, 0]
+                print(label, temp, len(row), 'restricted and unrestricted',
+                      gains.mean(axis=0), 'difference', diff.mean(),
+                      'SE', diff.std(ddof=1) / len(row)**.5,
+                      'strict gains', (diff > 1e-7).sum())
+        return
+
     print('Mean queries (one, two, full, rollout, joint):',
           np.mean(counts, axis=0))
 
@@ -319,6 +441,9 @@ def report(scores):
 
         print('Standard score and gains:', data.mean(0))
         print('SE:', data.std(0, ddof=1) / len(data)**.5)
+        change = data[:, RULES.index('rollout')] - data[:, RULES.index('two')]
+        print('Rollout minus two:', change.mean(),
+              'SE:', change.std(ddof=1) / len(change)**.5)
         print('Worse than standard:', (gains < -1e-9).sum(0))
 
         if opponent == model and data[:, RULES.index('full')].mean():
